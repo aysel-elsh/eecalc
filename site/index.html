@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eecalc: the electronics math you keep Googling</title>
+<meta name="description" content="Resistor colour codes, IPC-2221 trace width, voltage dividers, LED resistors and RC filters. A free Python library, CLI and calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314513B'/%3E%3Crect x='6' y='11' width='20' height='10' rx='4' fill='%23E2C99A'/%3E%3Crect x='10' y='11' width='3' height='10' fill='%23F9D71C'/%3E%3Crect x='15' y='11' width='3' height='10' fill='%237B3FA0'/%3E%3Crect x='20' y='11' width='3' height='10' fill='%23C62828'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --mask: #14513b;        /* solder mask */
+    --mask-deep: #0f4231;   /* mask over ground pour */
+    --silk: #eef3ea;        /* silkscreen */
+    --silk-dim: #a9c4b5;
+    --gold: #e2b94b;        /* ENIG pads */
+    --copper: #b87333;
+    --error: #ffb4a2;
+    --measure: 68ch;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--mask);
+    color: var(--silk);
+    font: 400 1.0625rem/1.6 "IBM Plex Sans", system-ui, sans-serif;
+  }
+  a { color: var(--gold); text-underline-offset: 3px; }
+  a:hover { color: var(--silk); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 2px; }
+  p code { white-space: nowrap; }
+  code, kbd, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.92em; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 20px 0;
+  }
+  .wordmark {
+    font: 700 1.5rem/1 "Chakra Petch", sans-serif; letter-spacing: 0.02em;
+    color: var(--silk); text-decoration: none;
+  }
+  .top nav { display: flex; gap: 20px; font-size: 0.95rem; }
+  .top nav a { color: var(--silk-dim); text-decoration: none; }
+  .top nav a:hover { color: var(--silk); }
+
+  /* Hero */
+  .hero { padding: 40px 0 72px; }
+  .hero h1 {
+    font: 700 clamp(2.4rem, 6vw, 4.25rem)/1.02 "Chakra Petch", sans-serif;
+    letter-spacing: -0.01em; margin: 0 0 16px; max-width: 14ch;
+  }
+  .hero p.lede { max-width: 52ch; color: var(--silk-dim); margin: 0 0 40px; font-size: 1.15rem; }
+
+  .board {
+    background: var(--mask-deep);
+    border: 1px solid #1d6a4f;
+    border-radius: 14px;
+    padding: 28px 28px 24px;
+    position: relative;
+  }
+  .board svg.resistor { display: block; width: 100%; height: auto; }
+  .board .controls {
+    display: flex; flex-wrap: wrap; align-items: end; gap: 16px 24px; margin-top: 18px;
+  }
+  .board .readout { margin-left: auto; text-align: right; min-height: 3.4em; }
+  .board .readout .value { font: 600 2rem/1.1 "Chakra Petch", sans-serif; }
+  .board .readout .sub { color: var(--silk-dim); font-size: 0.95rem; }
+  .board .readout .sub.err { color: var(--error); }
+  .bands-text { color: var(--silk-dim); font-size: 0.95rem; margin-top: 4px; }
+
+  label.field { display: grid; gap: 4px; font-size: 0.85rem; color: var(--silk-dim); }
+  input, select {
+    font: 500 1rem/1.2 "IBM Plex Mono", ui-monospace, monospace;
+    color: var(--silk);
+    background: #0b3326;
+    border: 1px solid #2b7a5d;
+    border-radius: 6px;
+    padding: 9px 10px;
+    width: 9.5rem;
+  }
+  input.big { font-size: 1.4rem; width: 11rem; padding: 10px 12px; }
+  select { width: auto; padding-right: 6px; }
+  input:focus, select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 2px rgba(226,185,75,.35); }
+
+  /* Datasheet-style table of calculators */
+  section.calcs { padding: 24px 0 72px; }
+  h2 {
+    font: 600 1.75rem/1.2 "Chakra Petch", sans-serif; margin: 0 0 8px;
+  }
+  .section-intro { color: var(--silk-dim); margin: 0 0 28px; max-width: var(--measure); }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.1fr) 2.2fr minmax(200px, 1.4fr);
+    gap: 20px; align-items: start;
+    padding: 22px 0;
+    border-top: 1px solid #2b7a5d;
+  }
+  .row:last-child { border-bottom: 1px solid #2b7a5d; }
+  .row h3 { font: 600 1.15rem/1.3 "Chakra Petch", sans-serif; margin: 0 0 4px; }
+  .row .src { color: var(--silk-dim); font-size: 0.85rem; }
+  .row form { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+  .row input { width: 7.5rem; }
+  .result { font-size: 1rem; line-height: 1.5; }
+  .result strong { font: 600 1.35rem/1.25 "Chakra Petch", sans-serif; display: block; color: var(--gold); }
+  .result .err { color: var(--error); }
+
+  /* Use it elsewhere */
+  section.use { padding: 8px 0 72px; }
+  .use-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 32px 40px; }
+  .use-grid h3 { font: 600 1.15rem/1.3 "Chakra Petch", sans-serif; margin: 0 0 8px; }
+  .use-grid p { margin: 0 0 12px; color: var(--silk-dim); }
+  pre {
+    margin: 0; padding: 14px 16px; overflow-x: auto;
+    background: #0b3326; border-left: 3px solid var(--copper); border-radius: 0 6px 6px 0;
+    font: 400 0.88rem/1.55 "IBM Plex Mono", ui-monospace, monospace; color: var(--silk);
+  }
+
+  footer { padding: 28px 0 40px; border-top: 1px solid #2b7a5d; color: var(--silk-dim); font-size: 0.9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+  /* the one moment of motion: bands settle onto the resistor */
+  .band { transition: fill 220ms ease; }
+  @media (prefers-reduced-motion: reduce) { .band { transition: none; } }
+
+  @media (max-width: 860px) {
+    .row { grid-template-columns: 1fr; gap: 12px; }
+    .use-grid { grid-template-columns: minmax(0, 1fr); }
+    .board .readout { margin-left: 0; text-align: left; width: 100%; }
+  }
+  @media (max-width: 480px) {
+    .wrap { padding: 0 16px; }
+    .board { padding: 18px 14px; }
+    .top nav { gap: 14px; }
+    input.big { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="wordmark" href="/">eecalc</a>
+    <nav aria-label="Site">
+      <a href="#calculators">Calculators</a>
+      <a href="#use">Use it</a>
+      <a href="https://github.com/aysel-elsh/eecalc">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <h1 id="hero-title">The electronics math you keep Googling.</h1>
+    <p class="lede">Resistor colour codes, trace widths, dividers, LED resistors and filters, worked out the
+      way the standards say. Try it here, or <code>pip install</code> it.</p>
+
+    <div class="board">
+      <svg class="resistor" viewBox="0 0 640 170" role="img" aria-labelledby="res-desc">
+        <title id="res-desc">Resistor showing the colour bands for the value entered below</title>
+        <defs>
+          <clipPath id="body-clip"><rect x="150" y="30" width="340" height="110" rx="46"/></clipPath>
+          <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+            <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity=".22"/>
+          </linearGradient>
+        </defs>
+        <!-- copper traces to the pads -->
+        <path d="M0 85 H40 L58 67 H96" fill="none" stroke="#c98a4b" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+        <path d="M640 85 H600 L582 103 H544" fill="none" stroke="#c98a4b" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+        <circle cx="104" cy="85" r="17" fill="#e2b94b"/><circle cx="104" cy="85" r="7" fill="#0f4231"/>
+        <circle cx="536" cy="85" r="17" fill="#e2b94b"/><circle cx="536" cy="85" r="7" fill="#0f4231"/>
+        <!-- leads -->
+        <path d="M104 85 H160 M480 85 H536" stroke="#c7ccd1" stroke-width="7" stroke-linecap="round"/>
+        <!-- body -->
+        <g clip-path="url(#body-clip)">
+          <rect x="150" y="30" width="340" height="110" fill="#e2c99a"/>
+          <g id="bands"></g>
+          <rect x="150" y="30" width="340" height="110" fill="url(#shine)"/>
+        </g>
+      </svg>
+
+      <form class="controls" id="color-form" autocomplete="off">
+        <label class="field">Resistance
+          <input class="big" name="value" value="4k7" inputmode="text" spellcheck="false" aria-describedby="color-help">
+        </label>
+        <label class="field">Tolerance
+          <select name="tol">
+            <option value="1">±1%</option><option value="2">±2%</option>
+            <option value="5" selected>±5%</option><option value="10">±10%</option>
+            <option value="20">±20%</option><option value="0.5">±0.5%</option>
+            <option value="0.25">±0.25%</option><option value="0.1">±0.1%</option>
+          </select>
+        </label>
+        <div class="readout" aria-live="polite">
+          <div class="value" id="color-value">4.7 kΩ ±5%</div>
+          <div class="sub" id="color-range">4.46 kΩ to 4.93 kΩ</div>
+        </div>
+      </form>
+      <div class="bands-text" id="color-help">Type a value like <code>220</code>, <code>4k7</code> or <code>1M</code>.
+        Bands read: <span id="color-bands">yellow, violet, red, gold</span>.</div>
+    </div>
+  </section>
+
+  <section class="calcs" id="calculators" aria-labelledby="calc-title">
+    <h2 id="calc-title">Calculators</h2>
+    <p class="section-intro">Every answer comes from the same tested Python code you get with <code>pip install</code>.
+      Values take SI prefixes: <code>100n</code>, <code>3.3</code>, <code>20m</code>.</p>
+
+    <div class="row" data-api="trace">
+      <div><h3>PCB trace width</h3><div class="src">IPC-2221, conservative curve</div></div>
+      <form>
+        <label class="field">Current (A)<input name="current" value="3"></label>
+        <label class="field">Temp rise (°C)<input name="rise" value="10"></label>
+        <label class="field">Copper (oz)<input name="oz" value="1"></label>
+        <label class="field">Layer<select name="layer"><option value="external">Outer</option><option value="internal">Inner</option></select></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="row" data-api="divider">
+      <div><h3>Voltage divider</h3><div class="src">Best standard resistor pair, 1 kΩ to 100 kΩ</div></div>
+      <form>
+        <label class="field">Vin (V)<input name="vin" value="5"></label>
+        <label class="field">Vout (V)<input name="vout" value="3.3"></label>
+        <label class="field">Series<select name="series"><option>E12</option><option selected>E24</option><option>E48</option><option>E96</option></select></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="row" data-api="led">
+      <div><h3>LED resistor</h3><div class="src">Rounded up so the LED never gets more current than you asked for</div></div>
+      <form>
+        <label class="field">Supply (V)<input name="supply" value="12"></label>
+        <label class="field">LED Vf (V)<input name="vf" value="3.1"></label>
+        <label class="field">Current (A)<input name="current" value="20m"></label>
+        <label class="field">LEDs in series<input name="count" value="3"></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="row" data-api="rc">
+      <div><h3>RC low-pass</h3><div class="src">Standard R (E24) and C (E12) for a cutoff</div></div>
+      <form>
+        <label class="field">Cutoff (Hz)<input name="f" value="1k"></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="row" data-api="nearest">
+      <div><h3>Nearest standard value</h3><div class="src">IEC 60063 E-series</div></div>
+      <form>
+        <label class="field">Value<input name="value" value="14.2k"></label>
+        <label class="field">Series<select name="series"><option>E6</option><option>E12</option><option selected>E24</option><option>E48</option><option>E96</option><option>E192</option></select></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="use" id="use" aria-labelledby="use-title">
+    <h2 id="use-title">Use it in your own work</h2>
+    <p class="section-intro">No dependencies. Every formula cites its source and is tested against reference values.</p>
+    <div class="use-grid">
+      <div>
+        <h3>Python</h3>
+        <p>Install from GitHub and import it.</p>
+<pre>pip install git+https://github.com/aysel-elsh/eecalc
+
+import eecalc as ee
+ee.trace_width(3).width_mm
+ee.encode_bands(4700).bands</pre>
+      </div>
+      <div>
+        <h3>Command line</h3>
+        <p>The same calculators in your terminal.</p>
+<pre>$ eecalc color yellow violet red gold
+4.7 kΩ ±5%
+$ eecalc trace 3 --oz 2
+Trace width: 0.684 mm (26.9 mil)</pre>
+      </div>
+      <div>
+        <h3>JSON API and AI assistants</h3>
+        <p>Call this site directly, or give Claude exact answers with <a href="https://github.com/aysel-elsh/eecalc-mcp">eecalc-mcp</a>.</p>
+<pre>GET /api/color?value=4k7
+GET /api/trace?current=3&amp;oz=2
+GET /api/divider?vin=5&amp;vout=3.3</pre>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Built by <a href="https://ayselelshenawy.com">Aysel Elshenawy</a>. MIT licensed.</span>
+    <span><a href="https://github.com/aysel-elsh/eecalc">Source on GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+const BAND = {
+  black: "#1c1c1c", brown: "#6b3a1e", red: "#c62828", orange: "#ef6c00", yellow: "#f9d71c",
+  green: "#2e7d32", blue: "#1565c0", violet: "#7b3fa0", grey: "#8c8c8c", white: "#f5f5f5",
+  gold: "#c9a227", silver: "#bfc3c7", pink: "#f48fb1",
+};
+
+async function call(api, params) {
+  const qs = new URLSearchParams(params).toString();
+  const r = await fetch(`/api/${api}?${qs}`);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+
+function debounce(fn, ms = 250) {
+  let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+/* Resistor */
+const bandsG = document.getElementById("bands");
+function drawBands(bands) {
+  const n = bands.length;                // 3, 4 or 5
+  const hasTol = n >= 4;
+  const valueBands = hasTol ? bands.slice(0, -1) : bands;
+  const xs = [];
+  const start = 196, gap = 46;
+  valueBands.forEach((_, i) => xs.push(start + i * gap));
+  if (hasTol) xs.push(430);
+  // reuse rects so fill transitions animate
+  while (bandsG.children.length < n) {
+    const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    r.setAttribute("class", "band"); r.setAttribute("y", 30); r.setAttribute("height", 110); r.setAttribute("width", 24);
+    bandsG.appendChild(r);
+  }
+  while (bandsG.children.length > n) bandsG.lastChild.remove();
+  bands.forEach((b, i) => {
+    const r = bandsG.children[i];
+    r.setAttribute("x", xs[i]);
+    r.setAttribute("fill", BAND[b] || "#000");
+  });
+}
+
+const colorForm = document.getElementById("color-form");
+const cv = document.getElementById("color-value"), cr = document.getElementById("color-range"),
+      cb = document.getElementById("color-bands");
+const updateColor = debounce(async () => {
+  const fd = Object.fromEntries(new FormData(colorForm));
+  if (!fd.value.trim()) return;
+  try {
+    const d = await call("color", fd);
+    drawBands(d.bands);
+    cv.textContent = d.text; cr.textContent = d.range; cr.classList.remove("err");
+    cv.style.opacity = bandsG.style.opacity = "";
+    cb.textContent = d.bands.join(", ");
+  } catch (e) {
+    cr.textContent = e.message; cr.classList.add("err"); cv.style.opacity = 0.35; bandsG.style.opacity = 0.35;
+  }
+});
+colorForm.addEventListener("input", updateColor);
+colorForm.addEventListener("submit", e => e.preventDefault());
+drawBands(["yellow", "violet", "red", "gold"]);
+
+/* Calculator rows */
+const RENDER = {
+  trace: d => `<strong>${d.width_mm} mm</strong>${d.width_mil} mil, ${d.layer} layer`,
+  divider: d => `<strong>${d.r_top_text} / ${d.r_bottom_text}</strong>R top / R bottom. Vout = ${d.vout} V (${d.error_pct > 0 ? "+" : ""}${d.error_pct}%)`,
+  led: d => `<strong>${d.resistor_text}</strong>${d.current_text} through the LEDs. Resistor dissipates ${d.power_text}, so use a ${d.rating_w} W part.`,
+  rc: d => `<strong>R = ${d.r_text}, C = ${d.c_text}</strong>Cutoff ${d.cutoff_text} (${d.error_pct > 0 ? "+" : ""}${d.error_pct}%)`,
+  nearest: d => `<strong>${d.text}</strong>${d.error_pct > 0 ? "+" : ""}${d.error_pct}% from the value you entered`,
+};
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+document.querySelectorAll(".row").forEach(row => {
+  const api = row.dataset.api, form = row.querySelector("form"), out = row.querySelector(".result");
+  const run = async () => {
+    try { out.innerHTML = RENDER[api](await call(api, Object.fromEntries(new FormData(form)))); }
+    catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+  form.addEventListener("input", debounce(run));
+  form.addEventListener("submit", e => e.preventDefault());
+  run();
+});
+</script>
+</body>
+</html>
