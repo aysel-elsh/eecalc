@@ -31,6 +31,14 @@ fc = 995 Hz (-0.53%)
 
 $ eecalc nearest 14.2k --series E96
 14.3 k (E96, +0.70% from 14.2 k)
+
+$ eecalc color yellow violet red gold   # read a resistor
+4.7 kΩ ±5%
+Range: 4.46 kΩ to 4.93 kΩ
+
+$ eecalc color 249k --tol 1             # bands for a value
+red yellow white orange brown
+249 kΩ ±1%
 ```
 
 Other commands: `lc`, `microstrip`, `parallel`. Run `eecalc <command> -h` for options.
@@ -56,6 +64,9 @@ ee.lc_resonance(10e-6, 100e-9)
 ee.parallel(4.7e3, 4.7e3)
 ee.power(v=12, r=6)                               # {'v': 12, 'i': 2.0, 'r': 6, 'p': 24.0}
 
+ee.decode_bands("brown black black red brown")     # 10 kΩ ±1%, plus min/max
+ee.encode_bands(4700).bands                       # ('yellow', 'violet', 'red', 'gold')
+
 ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 ```
 
@@ -66,6 +77,7 @@ ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 | PCB | `trace_width`, `trace_current`, `trace_resistance`, `microstrip_impedance` | IPC-2221, IPC-2141 |
 | Standard values | `nearest`, `values`, `divider_pair`, `SERIES` (E3–E192) | IEC 60063 |
 | Circuits | `led_resistor`, `rc_cutoff`, `rl_cutoff`, `rc_for_cutoff`, `lc_resonance`, `reactance_c`, `reactance_l`, `time_constant`, `divider_vout`, `series`, `parallel`, `power` | textbook |
+| Colour code | `decode_bands` (3–6 bands, incl. TCR), `encode_bands` | IEC 60062:2016 |
 | Units | `parse`, `fmt` | SI / IEC 60062 RKM |
 
 **Notes on accuracy.** IPC-2221 is the conservative curve most online calculators use; it is

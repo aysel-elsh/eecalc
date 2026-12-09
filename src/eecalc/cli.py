@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import circuits, eseries, pcb
+from . import circuits, colorcode, eseries, pcb
 from .units import fmt, parse
 
 
@@ -63,6 +63,19 @@ def _cmd_microstrip(a):
     print(f"Z0 = {z:.1f} Ω  (IPC-2141 approximation)")
 
 
+def _cmd_color(a):
+    if len(a.args) == 1:
+        c = colorcode.encode_bands(parse(a.args[0]), a.tol, a.bands)
+        print(" ".join(c.bands))
+        print(c)
+    else:
+        if a.bands is not None or a.tol != 5.0:
+            sys.exit("--tol and --bands are for a value, not for colour bands")
+        c = colorcode.decode_bands(*a.args)
+        print(c)
+        print(f"Range: {fmt(c.min_ohms, 'Ω')} to {fmt(c.max_ohms, 'Ω')}")
+
+
 def _cmd_parallel(a):
     print(fmt(circuits.parallel(*a.values)))
 
@@ -116,6 +129,17 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--er", type=_num, default=4.4)
     s.add_argument("--oz", type=_num, default=1.0)
     s.set_defaults(func=_cmd_microstrip)
+
+    s = sub.add_parser(
+        "color",
+        aliases=["colour"],
+        help="resistor colour code: bands -> value, or value -> bands",
+        description="Give 3-6 colours to read a resistor, or one value to get its bands.",
+    )
+    s.add_argument("args", nargs="+", metavar="BAND_OR_VALUE", help="e.g. 'yellow violet red gold' or 4k7")
+    s.add_argument("--tol", type=_num, default=5.0, help="tolerance %% for a value (default 5)")
+    s.add_argument("--bands", type=int, choices=[4, 5], help="4 or 5 bands (default: by tolerance)")
+    s.set_defaults(func=_cmd_color)
 
     s = sub.add_parser("parallel", help="resistors in parallel")
     s.add_argument("values", type=_num, nargs="+")

@@ -22,6 +22,7 @@ from .circuits import (
     series,
     time_constant,
 )
+from .colorcode import COLORS, decode_bands, encode_bands
 from .eseries import SERIES, divider_pair, nearest, values
 from .pcb import microstrip_impedance, trace_current, trace_resistance, trace_width
 from .units import fmt, parse
@@ -29,9 +30,12 @@ from .units import fmt, parse
 __version__ = "0.1.0"
 
 __all__ = [
+    "COLORS",
     "SERIES",
+    "decode_bands",
     "divider_pair",
     "divider_vout",
+    "encode_bands",
     "fmt",
     "lc_resonance",
     "led_resistor",
