@@ -127,6 +127,82 @@ def test_power():
     assert ee.power(v=12, r=6) == {"v": 12, "i": 2, "r": 6, "p": 24}
 
 
+# --- colour code ----------------------------------------------------------
+# Reference examples are the figures in IEC 60062:2016.
+@pytest.mark.parametrize(
+    "bands, ohms, tol",
+    [
+        ("blue grey red", 6.8e3, 20),  # IEC 60062 Fig. 1
+        ("violet green yellow gold", 750e3, 5),  # Fig. 2
+        ("red yellow white orange brown", 249e3, 1),  # Fig. 3
+        ("yellow violet gold gold", 4.7, 5),
+        ("yellow violet silver silver", 0.47, 10),
+        ("brown black black red none", 10e3, 20),
+        ("Brown, Black, Orange, Gold", 10e3, 5),
+        ("gray purple red gold", 8.7e3, 5),
+    ],
+)
+def test_decode_bands(bands, ohms, tol):
+    c = ee.decode_bands(bands)
+    assert c.ohms == pytest.approx(ohms)
+    assert c.tolerance_pct == tol
+
+
+def test_decode_six_bands_reads_tcr():
+    c = ee.decode_bands("brown", "black", "black", "red", "brown", "red")
+    assert (c.ohms, c.tolerance_pct, c.tcr_ppm_k) == (10e3, 1.0, 50)
+    assert c.min_ohms == pytest.approx(9900)
+    assert c.max_ohms == pytest.approx(10100)
+
+
+@pytest.mark.parametrize(
+    "bands",
+    [
+        "gold red red",  # gold is not a digit
+        "red red white pink",  # pink is not a tolerance
+        "red red red red red white",  # white has no TCR
+        "red red",  # too few
+        "red red red red red red red",  # too many
+        "red tan red",  # not a colour
+        "red none red gold",  # only the tolerance band can be missing
+    ],
+)
+def test_decode_rejects_invalid_bands(bands):
+    with pytest.raises(ValueError):
+        ee.decode_bands(bands)
+
+
+@pytest.mark.parametrize(
+    "ohms, tol, bands, expected",
+    [
+        (6.8e3, 20, None, ("blue", "grey", "red")),
+        (750e3, 5, None, ("violet", "green", "yellow", "gold")),
+        (249e3, 1, None, ("red", "yellow", "white", "orange", "brown")),
+        (4.7, 5, None, ("yellow", "violet", "gold", "gold")),
+        (0.047, 10, None, ("yellow", "violet", "pink", "silver")),
+        (4700, 1, 4, ("yellow", "violet", "red", "brown")),
+        (100, 5, 5, ("brown", "black", "black", "black", "gold")),
+    ],
+)
+def test_encode_bands(ohms, tol, bands, expected):
+    assert ee.encode_bands(ohms, tol, bands).bands == expected
+
+
+@pytest.mark.parametrize("ohms", [0.1, 1, 4.7, 10, 330, 4.7e3, 68e3, 1e6, 2.2e9])
+def test_encode_decode_round_trip(ohms):
+    c = ee.encode_bands(ohms)
+    assert ee.decode_bands(*c.bands).ohms == pytest.approx(ohms)
+
+
+@pytest.mark.parametrize(
+    "ohms, tol, bands",
+    [(4750, 5, 4), (4700, 3, None), (0, 5, None), (1e12, 5, None), (0.001, 5, None), (4700, 5, 6)],
+)
+def test_encode_rejects_what_bands_cannot_show(ohms, tol, bands):
+    with pytest.raises(ValueError):
+        ee.encode_bands(ohms, tol, bands)
+
+
 # --- CLI ------------------------------------------------------------------
 def test_cli_trace(capsys):
     main(["trace", "1"])
@@ -136,3 +212,20 @@ def test_cli_trace(capsys):
 def test_cli_accepts_si_prefixes(capsys):
     main(["parallel", "4k7", "4k7"])
     assert capsys.readouterr().out.strip() == "2.35 k"
+
+
+def test_cli_color_value_to_bands(capsys):
+    main(["color", "4k7"])
+    assert capsys.readouterr().out.splitlines()[0] == "yellow violet red gold"
+
+
+def test_cli_color_bands_to_value(capsys):
+    main(["colour", "brown", "black", "black", "red", "brown"])
+    out = capsys.readouterr().out
+    assert "10 kΩ ±1%" in out
+    assert "9.9 kΩ to 10.1 kΩ" in out
+
+
+def test_cli_color_bad_band_exits(capsys):
+    with pytest.raises(SystemExit):
+        main(["color", "red", "tan", "red"])
