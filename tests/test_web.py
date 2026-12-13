@@ -55,3 +55,22 @@ def test_api_bad_input_is_400_with_message():
 
 def test_unknown_path_is_404():
     assert get("/nope")[0] == 404
+
+
+def test_api_ldo():
+    d = json.loads(get("/api/ldo", "vin=5&vout=3.3&current=500m&theta_ja=50")[1])
+    assert d["dissipation_w"] == 0.85 and d["junction_c"] == 67.5 and d["ok"] is True
+
+
+def test_api_ldo_without_theta():
+    d = json.loads(get("/api/ldo", "vin=5&vout=3.3&current=0.1&theta_ja=")[1])
+    assert d["junction_c"] is None
+
+
+def test_api_ldo_vout_above_vin_is_400():
+    assert get("/api/ldo", "vin=3.3&vout=5&current=0.1")[0] == 400
+
+
+def test_api_dbm():
+    assert json.loads(get("/api/dbm", "dbm=30")[1])["watts"] == 1.0
+    assert json.loads(get("/api/dbm", "watts=1m")[1])["dbm"] == 0.0

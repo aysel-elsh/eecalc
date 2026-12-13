@@ -93,6 +93,32 @@ def _nearest(q):
     return {"value": v, "text": ee.fmt(v), "error_pct": round((v - value) / value * 100, 3)}
 
 
+def _ldo(q):
+    theta = _num(q, "theta_ja") if q.get("theta_ja") else None
+    r = ee.linear_regulator(
+        _num(q, "vin"), _num(q, "vout"), _num(q, "current"), _num(q, "iq", 0.0),
+        theta, _num(q, "ambient", 25.0), _num(q, "tj_max", 125.0),
+    )
+    return {
+        "dissipation_w": round(r.dissipation_w, 6),
+        "dissipation_text": ee.fmt(r.dissipation_w, "W"),
+        "efficiency_pct": round(r.efficiency_pct, 1),
+        "junction_c": None if r.junction_temp_c is None else round(r.junction_temp_c, 1),
+        "margin_c": None if r.margin_c is None else round(r.margin_c, 1),
+        "ok": r.ok,
+    }
+
+
+def _dbm(q):
+    if q.get("dbm"):
+        dbm = float(q["dbm"])
+        w = ee.dbm_to_watts(dbm)
+    else:
+        w = _num(q, "watts")
+        dbm = ee.watts_to_dbm(w)
+    return {"dbm": round(dbm, 3), "watts": w, "watts_text": ee.fmt(w, "W")}
+
+
 API = {
     "color": _color,
     "trace": _trace,
@@ -100,6 +126,8 @@ API = {
     "led": _led,
     "rc": _rc,
     "nearest": _nearest,
+    "ldo": _ldo,
+    "dbm": _dbm,
 }
 
 

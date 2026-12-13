@@ -22,16 +22,34 @@ from .circuits import (
     series,
     time_constant,
 )
+from .decibels import (
+    db_from_power_ratio,
+    db_from_voltage_ratio,
+    dbm_to_watts,
+    dbu_to_volts,
+    dbv_to_volts,
+    power_ratio_from_db,
+    voltage_ratio_from_db,
+    volts_to_dbu,
+    volts_to_dbv,
+    watts_to_dbm,
+)
 from .colorcode import COLORS, decode_bands, encode_bands
 from .eseries import SERIES, divider_pair, nearest, values
 from .pcb import microstrip_impedance, trace_current, trace_resistance, trace_width
+from .regulator import linear_regulator, max_ambient_temp
 from .units import fmt, parse
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "COLORS",
     "SERIES",
+    "db_from_power_ratio",
+    "db_from_voltage_ratio",
+    "dbm_to_watts",
+    "dbu_to_volts",
+    "dbv_to_volts",
     "decode_bands",
     "divider_pair",
     "divider_vout",
@@ -39,11 +57,14 @@ __all__ = [
     "fmt",
     "lc_resonance",
     "led_resistor",
+    "linear_regulator",
+    "max_ambient_temp",
     "microstrip_impedance",
     "nearest",
     "parallel",
     "parse",
     "power",
+    "power_ratio_from_db",
     "rc_cutoff",
     "rc_for_cutoff",
     "reactance_c",
@@ -55,4 +76,8 @@ __all__ = [
     "trace_resistance",
     "trace_width",
     "values",
+    "voltage_ratio_from_db",
+    "volts_to_dbu",
+    "volts_to_dbv",
+    "watts_to_dbm",
 ]

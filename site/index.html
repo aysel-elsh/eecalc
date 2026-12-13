@@ -257,6 +257,26 @@
       </form>
       <div class="result" aria-live="polite"></div>
     </div>
+
+    <div class="row" data-api="ldo">
+      <div><h3>LDO heat check</h3><div class="src">Dissipation and junction temperature, TI SLVA079</div></div>
+      <form>
+        <label class="field">Vin (V)<input name="vin" value="5"></label>
+        <label class="field">Vout (V)<input name="vout" value="3.3"></label>
+        <label class="field">Load (A)<input name="current" value="500m"></label>
+        <label class="field">θJA (°C/W)<input name="theta_ja" value="50"></label>
+        <label class="field">Ambient (°C)<input name="ambient" value="25"></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="row" data-api="dbm">
+      <div><h3>dBm to watts</h3><div class="src">0 dBm = 1 mW</div></div>
+      <form>
+        <label class="field">dBm<input name="dbm" value="20"></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
   </section>
 
   <section class="use" id="use" aria-labelledby="use-title">
@@ -368,6 +388,10 @@ const RENDER = {
   led: d => `<strong>${d.resistor_text}</strong>${d.current_text} through the LEDs. Resistor dissipates ${d.power_text}, so use a ${d.rating_w} W part.`,
   rc: d => `<strong>R = ${d.r_text}, C = ${d.c_text}</strong>Cutoff ${d.cutoff_text} (${d.error_pct > 0 ? "+" : ""}${d.error_pct}%)`,
   nearest: d => `<strong>${d.text}</strong>${d.error_pct > 0 ? "+" : ""}${d.error_pct}% from the value you entered`,
+  ldo: d => d.junction_c === null
+    ? `<strong>${d.dissipation_text}</strong>${d.efficiency_pct}% efficient. Add θJA for the junction temperature.`
+    : `<strong>${d.dissipation_text}, junction ${d.junction_c} °C</strong>${d.efficiency_pct}% efficient. ${d.ok ? `${d.margin_c} °C below the 125 °C limit.` : `<span class="err">${-d.margin_c} °C over the 125 °C limit: add copper, a heatsink or a switcher.</span>`}`,
+  dbm: d => `<strong>${d.watts_text}</strong>${d.dbm} dBm`,
 };
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 document.querySelectorAll(".row").forEach(row => {

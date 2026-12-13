@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import circuits, colorcode, eseries, pcb
+from . import circuits, colorcode, decibels, eseries, pcb, regulator
 from .units import fmt, parse
 
 
@@ -80,6 +80,35 @@ def _cmd_parallel(a):
     print(fmt(circuits.parallel(*a.values)))
 
 
+def _cmd_ldo(a):
+    r = regulator.linear_regulator(a.vin, a.vout, a.current, a.iq, a.theta_ja, a.ambient, a.tj_max)
+    print(f"Dissipation: {fmt(r.dissipation_w, 'W')}  (efficiency {r.efficiency_pct:.0f}%)")
+    if r.junction_temp_c is None:
+        print("Add --theta-ja (°C/W, from the datasheet) to get the junction temperature")
+        return
+    print(f"Junction: {r.junction_temp_c:.1f} °C at {a.ambient:g} °C ambient")
+    if r.ok:
+        print(f"OK: {r.margin_c:.1f} °C below the {a.tj_max:g} °C limit")
+    else:
+        print(f"TOO HOT: {-r.margin_c:.1f} °C over the {a.tj_max:g} °C limit")
+
+
+def _cmd_db(a):
+    if a.dbm is not None:
+        print(f"{a.dbm:g} dBm = {fmt(decibels.dbm_to_watts(a.dbm), 'W')}")
+    elif a.watts is not None:
+        print(f"{fmt(a.watts, 'W')} = {decibels.watts_to_dbm(a.watts):.2f} dBm")
+    elif a.ratio is not None:
+        kind = "voltage" if a.voltage else "power"
+        f = decibels.db_from_voltage_ratio if a.voltage else decibels.db_from_power_ratio
+        print(f"{kind} ratio {a.ratio:g} = {f(a.ratio):.2f} dB")
+    elif a.db is not None:
+        print(f"{a.db:g} dB = power x{decibels.power_ratio_from_db(a.db):.4g}, "
+              f"voltage x{decibels.voltage_ratio_from_db(a.db):.4g}")
+    else:
+        sys.exit("give one of --dbm, --watts, --ratio or --db")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="eecalc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -140,6 +169,25 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--tol", type=_num, default=5.0, help="tolerance %% for a value (default 5)")
     s.add_argument("--bands", type=int, choices=[4, 5], help="4 or 5 bands (default: by tolerance)")
     s.set_defaults(func=_cmd_color)
+
+    s = sub.add_parser("ldo", help="linear regulator heat and junction temperature")
+    s.add_argument("vin", type=_num)
+    s.add_argument("vout", type=_num)
+    s.add_argument("current", type=_num, help="load current in A")
+    s.add_argument("--iq", type=_num, default=0.0, help="quiescent (ground) current A (default 0)")
+    s.add_argument("--theta-ja", type=_num, help="junction-to-ambient °C/W from the datasheet")
+    s.add_argument("--ambient", type=_num, default=25.0, help="ambient °C (default 25)")
+    s.add_argument("--tj-max", type=_num, default=125.0, help="max junction °C (default 125)")
+    s.set_defaults(func=_cmd_ldo)
+
+    s = sub.add_parser("db", help="decibel conversions: dB, dBm, power and voltage ratios")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--dbm", type=float, help="dBm -> watts")
+    g.add_argument("--watts", type=_num, help="watts -> dBm")
+    g.add_argument("--ratio", type=_num, help="ratio -> dB (power unless --voltage)")
+    g.add_argument("--db", type=float, help="dB -> power and voltage ratios")
+    s.add_argument("--voltage", action="store_true", help="treat --ratio as a voltage ratio (20·log10)")
+    s.set_defaults(func=_cmd_db)
 
     s = sub.add_parser("parallel", help="resistors in parallel")
     s.add_argument("values", type=_num, nargs="+")

@@ -229,3 +229,78 @@ def test_cli_color_bands_to_value(capsys):
 def test_cli_color_bad_band_exits(capsys):
     with pytest.raises(SystemExit):
         main(["color", "red", "tan", "red"])
+
+
+# --- linear regulator --------------------------------------------------------
+def test_ldo_dissipation_and_junction():
+    # SLVA079: P = (Vin - Vout) * Iout + Vin * Iq ; Tj = Ta + P * θJA
+    r = ee.linear_regulator(5.0, 3.3, 0.5, i_q_a=0.005, theta_ja=50, t_ambient_c=25)
+    assert r.dissipation_w == pytest.approx(1.7 * 0.5 + 5 * 0.005)  # 0.875 W
+    assert r.junction_temp_c == pytest.approx(25 + 0.875 * 50)
+    assert r.efficiency_pct == pytest.approx(3.3 * 0.5 / (5 * 0.505) * 100)
+    assert r.ok
+
+
+def test_ldo_flags_overheating():
+    r = ee.linear_regulator(12, 3.3, 1.0, theta_ja=60, t_ambient_c=40)
+    assert r.junction_temp_c == pytest.approx(40 + 8.7 * 60)
+    assert not r.ok and r.margin_c < 0
+
+
+def test_ldo_without_theta_has_no_temperature():
+    r = ee.linear_regulator(5, 3.3, 0.1)
+    assert r.junction_temp_c is None and r.ok is None
+
+
+@pytest.mark.parametrize("args", [(3.3, 5, 0.1), (5, 3.3, -1), (0, 0, 1)])
+def test_ldo_rejects_bad_input(args):
+    with pytest.raises(ValueError):
+        ee.linear_regulator(*args)
+
+
+def test_max_ambient_temp():
+    assert ee.max_ambient_temp(1.5, 50, tj_max_c=150) == pytest.approx(75)
+
+
+# --- decibels ----------------------------------------------------------------
+@pytest.mark.parametrize("dbm, watts", [(0, 1e-3), (30, 1.0), (-30, 1e-6), (43, 19.95)])
+def test_dbm_round_trip(dbm, watts):
+    assert ee.dbm_to_watts(dbm) == pytest.approx(watts, rel=1e-3)
+    assert ee.watts_to_dbm(ee.dbm_to_watts(dbm)) == pytest.approx(dbm)
+
+
+def test_db_ratios():
+    assert ee.db_from_power_ratio(100) == pytest.approx(20)
+    assert ee.db_from_voltage_ratio(2) == pytest.approx(6.0206, abs=1e-4)
+    assert ee.power_ratio_from_db(-3) == pytest.approx(0.5012, abs=1e-4)
+    assert ee.voltage_ratio_from_db(-6) == pytest.approx(0.5012, abs=1e-4)
+
+
+def test_dbu_and_dbv():
+    assert ee.dbu_to_volts(0) == pytest.approx(0.7746, abs=1e-4)  # 1 mW into 600 Ω
+    assert ee.volts_to_dbv(1) == 0
+    assert ee.volts_to_dbu(ee.dbu_to_volts(-10)) == pytest.approx(-10)
+    assert ee.dbv_to_volts(-10) == pytest.approx(0.3162, abs=1e-4)
+
+
+def test_db_rejects_non_positive():
+    with pytest.raises(ValueError):
+        ee.watts_to_dbm(0)
+
+
+def test_cli_ldo(capsys):
+    main(["ldo", "5", "3.3", "500m", "--theta-ja", "50"])
+    out = capsys.readouterr().out
+    assert "850 mW" in out and "67.5 °C" in out and "OK" in out
+
+
+def test_cli_ldo_too_hot(capsys):
+    main(["ldo", "12", "3.3", "1", "--theta-ja", "60"])
+    assert "TOO HOT" in capsys.readouterr().out
+
+
+def test_cli_db(capsys):
+    main(["db", "--dbm", "30"])
+    assert "1 W" in capsys.readouterr().out
+    main(["db", "--ratio", "10", "--voltage"])
+    assert "20.00 dB" in capsys.readouterr().out

@@ -39,6 +39,14 @@ Range: 4.46 kΩ to 4.93 kΩ
 $ eecalc color 249k --tol 1             # bands for a value
 red yellow white orange brown
 249 kΩ ±1%
+
+$ eecalc ldo 12 3.3 1 --theta-ja 60 --ambient 40   # will this LDO cook?
+Dissipation: 8.7 W  (efficiency 27%)
+Junction: 562.0 °C at 40 °C ambient
+TOO HOT: 437.0 °C over the 125 °C limit
+
+$ eecalc db --dbm 20                    # RF power
+20 dBm = 100 mW
 ```
 
 Other commands: `lc`, `microstrip`, `parallel`. Run `eecalc <command> -h` for options.
@@ -67,6 +75,10 @@ ee.power(v=12, r=6)                               # {'v': 12, 'i': 2.0, 'r': 6, 
 ee.decode_bands("brown black black red brown")     # 10 kΩ ±1%, plus min/max
 ee.encode_bands(4700).bands                       # ('yellow', 'violet', 'red', 'gold')
 
+ee.linear_regulator(5, 3.3, 0.5, theta_ja=50)    # 0.85 W, Tj = 67.5 °C, ok=True
+ee.max_ambient_temp(1.0, theta_ja=60)             # 65.0 °C
+ee.watts_to_dbm(1.0), ee.db_from_voltage_ratio(2) # 30.0, 6.02
+
 ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 ```
 
@@ -77,6 +89,8 @@ ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 | PCB | `trace_width`, `trace_current`, `trace_resistance`, `microstrip_impedance` | IPC-2221, IPC-2141 |
 | Standard values | `nearest`, `values`, `divider_pair`, `SERIES` (E3–E192) | IEC 60063 |
 | Circuits | `led_resistor`, `rc_cutoff`, `rl_cutoff`, `rc_for_cutoff`, `lc_resonance`, `reactance_c`, `reactance_l`, `time_constant`, `divider_vout`, `series`, `parallel`, `power` | textbook |
+| Regulators | `linear_regulator`, `max_ambient_temp` | TI SLVA079, JEDEC JESD51 θJA |
+| Decibels | `db_from_power_ratio`, `db_from_voltage_ratio`, `power_ratio_from_db`, `voltage_ratio_from_db`, `dbm_to_watts`, `watts_to_dbm`, `dbv_to_volts`, `volts_to_dbv`, `dbu_to_volts`, `volts_to_dbu` | IEC 60027-3 |
 | Colour code | `decode_bands` (3–6 bands, incl. TCR), `encode_bands` | IEC 60062:2016 |
 | Units | `parse`, `fmt` | SI / IEC 60062 RKM |
 
