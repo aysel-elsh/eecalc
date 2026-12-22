@@ -74,3 +74,12 @@ def test_api_ldo_vout_above_vin_is_400():
 def test_api_dbm():
     assert json.loads(get("/api/dbm", "dbm=30")[1])["watts"] == 1.0
     assert json.loads(get("/api/dbm", "watts=1m")[1])["dbm"] == 0.0
+
+
+def test_api_buck():
+    d = json.loads(get("/api/buck", "vin=12&vout=3.3&current=3&fsw=500k&vripple=")[1])
+    assert d["inductance_text"] == "5.6 uH" and d["duty_pct"] == 27.5
+
+
+def test_api_buck_vout_above_vin_is_400():
+    assert get("/api/buck", "vin=3.3&vout=5&current=1")[0] == 400
