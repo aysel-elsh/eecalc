@@ -304,3 +304,44 @@ def test_cli_db(capsys):
     assert "1 W" in capsys.readouterr().out
     main(["db", "--ratio", "10", "--voltage"])
     assert "20.00 dB" in capsys.readouterr().out
+
+
+# --- buck converter ----------------------------------------------------------
+def test_buck_power_stage():
+    # by hand: L = 3.3*(12-3.3)/(0.9*500k*12) = 5.317 uH -> 5.6 uH
+    b = ee.buck_converter(12, 3.3, 3, f_sw_hz=500e3, ripple_ratio=0.3, ripple_v=0.033)
+    assert b.duty == pytest.approx(0.275)
+    assert b.exact_inductance_h == pytest.approx(5.3167e-6, rel=1e-4)
+    assert b.inductance_h == pytest.approx(5.6e-6)
+    assert b.ripple_current_a == pytest.approx(0.85446, rel=1e-4)
+    assert b.peak_current_a == pytest.approx(3.42723, rel=1e-4)
+    assert b.min_output_capacitance_f == pytest.approx(6.473e-6, rel=1e-3)
+
+
+def test_buck_keeps_an_exact_standard_inductor():
+    # 5 V from 10 V, 1 A ripple at 250 kHz needs exactly 10 uH
+    b = ee.buck_converter(10, 5, 2, f_sw_hz=250e3, ripple_ratio=0.5)
+    assert b.inductance_h == pytest.approx(10e-6)
+
+
+@pytest.mark.parametrize("vin", [5, 7.3, 12, 24, 48])
+@pytest.mark.parametrize("i_out", [0.05, 1, 9])
+def test_buck_ripple_never_exceeds_target(vin, i_out):
+    b = ee.buck_converter(vin, 3.3, i_out, ripple_ratio=0.3)
+    assert b.ripple_current_a <= 0.3 * i_out * (1 + 1e-6)
+
+
+@pytest.mark.parametrize(
+    "args, kw",
+    [((3.3, 5, 1), {}), ((12, 3.3, 0), {}), ((12, 3.3, 1, 0), {}),
+     ((12, 3.3, 1), {"ripple_ratio": 0}), ((12, 3.3, 1), {"ripple_v": 0})],
+)
+def test_buck_rejects_bad_input(args, kw):
+    with pytest.raises(ValueError):
+        ee.buck_converter(*args, **kw)
+
+
+def test_cli_buck(capsys):
+    main(["buck", "12", "3.3", "3", "--fsw", "500k"])
+    out = capsys.readouterr().out
+    assert "27.5%" in out and "5.6 uH" in out and "3.43 A" in out
