@@ -270,6 +270,18 @@
       <div class="result" aria-live="polite"></div>
     </div>
 
+    <div class="row" data-api="buck">
+      <div><h3>Buck converter</h3><div class="src">Inductor, ripple and output capacitor, TI SLVA477B</div></div>
+      <form>
+        <label class="field">Vin max (V)<input name="vin" value="12"></label>
+        <label class="field">Vout (V)<input name="vout" value="3.3"></label>
+        <label class="field">Load (A)<input name="current" value="3"></label>
+        <label class="field">Switching (Hz)<input name="fsw" value="500k"></label>
+        <label class="field">Ripple (%)<input name="ripple" value="30"></label>
+      </form>
+      <div class="result" aria-live="polite"></div>
+    </div>
+
     <div class="row" data-api="dbm">
       <div><h3>dBm to watts</h3><div class="src">0 dBm = 1 mW</div></div>
       <form>
@@ -391,6 +403,7 @@ const RENDER = {
   ldo: d => d.junction_c === null
     ? `<strong>${d.dissipation_text}</strong>${d.efficiency_pct}% efficient. Add θJA for the junction temperature.`
     : `<strong>${d.dissipation_text}, junction ${d.junction_c} °C</strong>${d.efficiency_pct}% efficient. ${d.ok ? `${d.margin_c} °C below the 125 °C limit.` : `<span class="err">${-d.margin_c} °C over the 125 °C limit: add copper, a heatsink or a switcher.</span>`}`,
+  buck: d => `<strong>${d.inductance_text}, ${d.peak_text} peak</strong>${d.duty_pct}% duty, ${d.ripple_text} ripple. Pick an inductor that saturates above the peak, and at least ${d.cout_min_text} of output capacitance after DC-bias derating.`,
   dbm: d => `<strong>${d.watts_text}</strong>${d.dbm} dBm`,
 };
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

@@ -45,6 +45,13 @@ Dissipation: 8.7 W  (efficiency 27%)
 Junction: 562.0 °C at 40 °C ambient
 TOO HOT: 437.0 °C over the 125 °C limit
 
+$ eecalc buck 12 3.3 3                  # so use a buck converter instead
+Duty cycle: 27.5%
+Inductor: 5.6 uH (exact 5.32 uH)
+Ripple current: 854 mA peak to peak
+Peak current: 3.43 A -> inductor saturation rating must be higher
+Output capacitor: at least 6.47 uF after DC-bias derating
+
 $ eecalc db --dbm 20                    # RF power
 20 dBm = 100 mW
 ```
@@ -76,6 +83,7 @@ ee.decode_bands("brown black black red brown")     # 10 kΩ ±1%, plus min/max
 ee.encode_bands(4700).bands                       # ('yellow', 'violet', 'red', 'gold')
 
 ee.linear_regulator(5, 3.3, 0.5, theta_ja=50)    # 0.85 W, Tj = 67.5 °C, ok=True
+ee.buck_converter(12, 3.3, 3, f_sw_hz=500e3)     # 5.6 µH, plus ripple, peak current, C_out
 ee.max_ambient_temp(1.0, theta_ja=60)             # 65.0 °C
 ee.watts_to_dbm(1.0), ee.db_from_voltage_ratio(2) # 30.0, 6.02
 
@@ -90,6 +98,7 @@ ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 | Standard values | `nearest`, `values`, `divider_pair`, `SERIES` (E3–E192) | IEC 60063 |
 | Circuits | `led_resistor`, `rc_cutoff`, `rl_cutoff`, `rc_for_cutoff`, `lc_resonance`, `reactance_c`, `reactance_l`, `time_constant`, `divider_vout`, `series`, `parallel`, `power` | textbook |
 | Regulators | `linear_regulator`, `max_ambient_temp` | TI SLVA079, JEDEC JESD51 θJA |
+| Buck converter | `buck_converter` | TI SLVA477B |
 | Decibels | `db_from_power_ratio`, `db_from_voltage_ratio`, `power_ratio_from_db`, `voltage_ratio_from_db`, `dbm_to_watts`, `watts_to_dbm`, `dbv_to_volts`, `volts_to_dbv`, `dbu_to_volts`, `volts_to_dbu` | IEC 60027-3 |
 | Colour code | `decode_bands` (3–6 bands, incl. TCR), `encode_bands` | IEC 60062:2016 |
 | Units | `parse`, `fmt` | SI / IEC 60062 RKM |
@@ -97,6 +106,11 @@ ee.parse("4k7"), ee.fmt(4700, "Ω")                # 4700.0, '4.7 kΩ'
 **Notes on accuracy.** IPC-2221 is the conservative curve most online calculators use; it is
 not IPC-2152. The microstrip formula is good to a few percent for 0.1 < w/h < 2. Copper is
 taken as 35 µm (1.378 mil) per oz, the same value those calculators use.
+
+## Use it in the browser
+
+[eecalc.vercel.app](https://eecalc.vercel.app) has the calculators as a web page, plus a JSON API:
+`https://eecalc.vercel.app/api/buck?vin=12&vout=3.3&current=3`.
 
 ## Use it from an AI assistant
 

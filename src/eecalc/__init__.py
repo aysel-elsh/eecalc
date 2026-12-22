@@ -8,6 +8,7 @@ Example::
     ee.led_resistor(5, 2.0, 0.02)     # 150 Ω, 1/8 W is enough
 """
 
+from .buck import buck_converter
 from .circuits import (
     divider_vout,
     lc_resonance,
@@ -40,11 +41,12 @@ from .pcb import microstrip_impedance, trace_current, trace_resistance, trace_wi
 from .regulator import linear_regulator, max_ambient_temp
 from .units import fmt, parse
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "COLORS",
     "SERIES",
+    "buck_converter",
     "db_from_power_ratio",
     "db_from_voltage_ratio",
     "dbm_to_watts",
