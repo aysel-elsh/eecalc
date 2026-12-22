@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eecalc"
-version = "0.2.0"
-description = "The electronics calculations you keep Googling: IPC-2221 trace width, E-series values, dividers, LED resistors, RC/LC filters, LDO thermals, decibels."
+version = "0.3.0"
+description = "The electronics calculations you keep Googling: IPC-2221 trace width, E-series values, dividers, LED resistors, RC/LC filters, LDO thermals, buck converters, decibels."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Aysel Elshenawy" }]
