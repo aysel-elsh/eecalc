@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import circuits, colorcode, decibels, eseries, pcb, regulator
+from . import buck, circuits, colorcode, decibels, eseries, pcb, regulator
 from .units import fmt, parse
 
 
@@ -91,6 +91,15 @@ def _cmd_ldo(a):
         print(f"OK: {r.margin_c:.1f} °C below the {a.tj_max:g} °C limit")
     else:
         print(f"TOO HOT: {-r.margin_c:.1f} °C over the {a.tj_max:g} °C limit")
+
+
+def _cmd_buck(a):
+    b = buck.buck_converter(a.vin, a.vout, a.current, a.fsw, a.ripple / 100, a.vripple)
+    print(f"Duty cycle: {b.duty * 100:.1f}%")
+    print(f"Inductor: {fmt(b.inductance_h, 'H')} (exact {fmt(b.exact_inductance_h, 'H')})")
+    print(f"Ripple current: {fmt(b.ripple_current_a, 'A')} peak to peak")
+    print(f"Peak current: {fmt(b.peak_current_a, 'A')} -> inductor saturation rating must be higher")
+    print(f"Output capacitor: at least {fmt(b.min_output_capacitance_f, 'F')} after DC-bias derating")
 
 
 def _cmd_db(a):
@@ -179,6 +188,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ambient", type=_num, default=25.0, help="ambient °C (default 25)")
     s.add_argument("--tj-max", type=_num, default=125.0, help="max junction °C (default 125)")
     s.set_defaults(func=_cmd_ldo)
+
+    s = sub.add_parser("buck", help="buck converter inductor, ripple and output capacitor")
+    s.add_argument("vin", type=_num, help="input voltage (use the maximum)")
+    s.add_argument("vout", type=_num)
+    s.add_argument("current", type=_num, help="output current in A")
+    s.add_argument("--fsw", type=_num, default=500e3, help="switching frequency Hz (default 500k)")
+    s.add_argument("--ripple", type=_num, default=30.0, help="inductor ripple, %% of output current (default 30)")
+    s.add_argument("--vripple", type=_num, help="output ripple V peak to peak (default 1%% of Vout)")
+    s.set_defaults(func=_cmd_buck)
 
     s = sub.add_parser("db", help="decibel conversions: dB, dBm, power and voltage ratios")
     g = s.add_mutually_exclusive_group()
