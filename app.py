@@ -109,6 +109,21 @@ def _ldo(q):
     }
 
 
+def _buck(q):
+    b = ee.buck_converter(
+        _num(q, "vin"), _num(q, "vout"), _num(q, "current"), _num(q, "fsw", 500e3),
+        _num(q, "ripple", 30.0) / 100, _num(q, "vripple") if q.get("vripple") else None,
+    )
+    return {
+        "duty_pct": round(b.duty * 100, 1),
+        "inductance_h": b.inductance_h,
+        "inductance_text": ee.fmt(b.inductance_h, "H"),
+        "ripple_text": ee.fmt(b.ripple_current_a, "A"),
+        "peak_text": ee.fmt(b.peak_current_a, "A"),
+        "cout_min_text": ee.fmt(b.min_output_capacitance_f, "F"),
+    }
+
+
 def _dbm(q):
     if q.get("dbm"):
         dbm = float(q["dbm"])
@@ -127,6 +142,7 @@ API = {
     "rc": _rc,
     "nearest": _nearest,
     "ldo": _ldo,
+    "buck": _buck,
     "dbm": _dbm,
 }
 
